@@ -1,0 +1,6 @@
+{
+  "name": "Lunex Travel Trip",
+  "description": "A complete React and Redux Toolkit travel planning web application with trip planning, train and flight bookings, hotels, weather forecasts, places explorer, day-by-day itinerary, budget tracking, and interactive route navigation.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
