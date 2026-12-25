@@ -22,7 +22,7 @@ export const WelcomePage: React.FC = () => {
     <div className="relative h-screen w-full overflow-hidden bg-[#121633] text-white">
       {/* Desktop / Tablet Full-Screen Video */}
       <video
-        src="/assets/aistudio/tab_gif_64d56604.mp4"
+        src="/assets/studio/tab_gif_64d56604.mp4"
         autoPlay
         loop
         muted
@@ -31,7 +31,7 @@ export const WelcomePage: React.FC = () => {
       />
       {/* Mobile Full-Screen Video */}
       <video
-        src="/assets/aistudio/mobile_gif_4f61eae7.mp4"
+        src="/assets/studio/mobile_gif_4f61eae7.mp4"
         autoPlay
         loop
         muted
