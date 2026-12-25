@@ -1,4 +1,11 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
+import {
+  ApiUserDetails,
+  UserAuthError,
+  fetchUserDetailsFromServer,
+  updateUserDetailsOnServer,
+} from '../../services/userApi';
+import { showToast } from './uiSlice';
 
 const API_BASE_URL = 'https://travel-trip-site.onrender.com/api/ai/user';
 
@@ -18,13 +25,15 @@ export interface AuthState {
   token: string | null;
   loading: boolean;
   error: string | null;
+  profileLoading: boolean;
+  profileSaving: boolean;
+  profileError: string | null;
   user: UserProfile;
 }
 
 export interface LoginPayload {
-  mobile: string;
+  email: string;
   password: string;
-  countryCode?: string;
 }
 
 export interface SignupPayload {
@@ -78,6 +87,29 @@ export function isJwtFormat(token: string | null | undefined): token is string {
   if (!token || typeof token !== 'string') return false;
   const parts = token.split('.');
   return parts.length === 3 && parts.every((part) => part.length > 0 && !/\s/.test(part));
+}
+
+export function getJwtExpiryMs(token: string | null | undefined): number | null {
+  if (!isJwtFormat(token)) return null;
+  try {
+    const payloadSegment = token.split('.')[1];
+    const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const decoded = JSON.parse(atob(padded)) as Record<string, unknown>;
+    if (typeof decoded.exp === 'number' && Number.isFinite(decoded.exp)) {
+      return decoded.exp * 1000;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isJwtExpired(token: string | null | undefined): boolean {
+  if (!isJwtFormat(token)) return true;
+  const expiryMs = getJwtExpiryMs(token);
+  if (expiryMs === null) return false;
+  return Date.now() >= expiryMs;
 }
 
 function extractToken(data: Record<string, unknown>, headers?: Headers): string | null {
@@ -291,7 +323,7 @@ export const loginUser = createAsyncThunk<
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        mobile: payload.mobile.trim(),
+        email: payload.email.trim(),
         password: payload.password,
       }),
     });
@@ -305,14 +337,13 @@ export const loginUser = createAsyncThunk<
 
     if (!response.ok || isLogicalFailure(data)) {
       return rejectWithValue(
-        extractMessage(data, 'Invalid mobile number or password.'),
+        extractMessage(data, 'Invalid email or password.'),
       );
     }
 
     const token = extractToken(data, response.headers);
     const user = extractUser(data, {
-      mobile: payload.mobile.trim(),
-      countryCode: payload.countryCode || '+91',
+      email: payload.email.trim(),
     });
 
     if (!token || !isJwtFormat(token)) {
@@ -335,6 +366,54 @@ export const loginUser = createAsyncThunk<
   }
 });
 
+export const fetchUserDetails = createAsyncThunk<
+  { user: ApiUserDetails; message: string },
+  void,
+  { state: { auth: AuthState }; rejectValue: string }
+>('auth/fetchUserDetails', async (_, { getState, dispatch, rejectWithValue }) => {
+  const cleanToken = normalizeToken(getState().auth.token);
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
+    dispatch(logout());
+    dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
+    return rejectWithValue('Session expired. Please log in again.');
+  }
+
+  try {
+    return await fetchUserDetailsFromServer(cleanToken);
+  } catch (err) {
+    if (err instanceof UserAuthError) {
+      dispatch(logout());
+      dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
+    }
+    const msg = err instanceof Error ? err.message : 'Unable to fetch user details.';
+    return rejectWithValue(msg);
+  }
+});
+
+export const updateUserDetails = createAsyncThunk<
+  { user: ApiUserDetails; message: string },
+  ApiUserDetails,
+  { state: { auth: AuthState }; rejectValue: string }
+>('auth/updateUserDetails', async (payload, { getState, dispatch, rejectWithValue }) => {
+  const cleanToken = normalizeToken(getState().auth.token);
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
+    dispatch(logout());
+    dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
+    return rejectWithValue('Session expired. Please log in again.');
+  }
+
+  try {
+    return await updateUserDetailsOnServer(payload, cleanToken);
+  } catch (err) {
+    if (err instanceof UserAuthError) {
+      dispatch(logout());
+      dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
+    }
+    const msg = err instanceof Error ? err.message : 'Unable to update user details.';
+    return rejectWithValue(msg);
+  }
+});
+
 const emptyUser: UserProfile = {
   firstName: '',
   lastName: '',
@@ -350,6 +429,9 @@ const initialState: AuthState = {
   token: null,
   loading: false,
   error: null,
+  profileLoading: false,
+  profileSaving: false,
+  profileError: null,
   user: emptyUser,
 };
 
@@ -368,6 +450,9 @@ const authSlice = createSlice({
       state.token = null;
       state.loading = false;
       state.error = null;
+      state.profileLoading = false;
+      state.profileSaving = false;
+      state.profileError = null;
       state.user = emptyUser;
     },
   },
@@ -415,6 +500,46 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.token = null;
         state.error = action.payload ?? 'Login failed. Please check your credentials.';
+      })
+      .addCase(fetchUserDetails.pending, (state) => {
+        state.profileLoading = true;
+        state.profileError = null;
+      })
+      .addCase(fetchUserDetails.fulfilled, (state, action) => {
+        state.profileLoading = false;
+        state.profileError = null;
+        const u = action.payload.user;
+        state.user = {
+          ...state.user,
+          firstName: u.first_name || state.user.firstName,
+          lastName: u.last_name || state.user.lastName,
+          email: u.email || state.user.email,
+          mobile: u.mobile || state.user.mobile,
+        };
+      })
+      .addCase(fetchUserDetails.rejected, (state, action) => {
+        state.profileLoading = false;
+        state.profileError = action.payload ?? 'Unable to load user details.';
+      })
+      .addCase(updateUserDetails.pending, (state) => {
+        state.profileSaving = true;
+        state.profileError = null;
+      })
+      .addCase(updateUserDetails.fulfilled, (state, action) => {
+        state.profileSaving = false;
+        state.profileError = null;
+        const u = action.payload.user;
+        state.user = {
+          ...state.user,
+          firstName: u.first_name,
+          lastName: u.last_name,
+          email: u.email,
+          mobile: u.mobile,
+        };
+      })
+      .addCase(updateUserDetails.rejected, (state, action) => {
+        state.profileSaving = false;
+        state.profileError = action.payload ?? 'Unable to update user details.';
       });
   },
 });

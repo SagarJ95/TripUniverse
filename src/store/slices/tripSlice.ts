@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { calculateDaysBetween, type ArtworkKey } from '../../data/travelCatalog';
-import { isJwtFormat, logout, normalizeToken } from './authSlice';
+import { isJwtExpired, isJwtFormat, logout, normalizeToken } from './authSlice';
+import { showToast } from './uiSlice';
 import {
   SaveTripAuthError,
   compactPlanForStorage,
@@ -199,11 +200,10 @@ export const planTripApi = createAsyncThunk<
   { state: { auth: { token: string | null } }; rejectValue: string }
 >('trips/planTripApi', async (payload, { getState, dispatch, rejectWithValue }) => {
   const cleanToken = normalizeToken(getState().auth.token);
-  if (!cleanToken || !isJwtFormat(cleanToken)) {
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
     dispatch(logout());
-    return rejectWithValue(
-      'Your session token is missing or invalid. Please log in again to plan your trip.',
-    );
+    dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
+    return rejectWithValue('Session expired. Please log in again.');
   }
 
   const days = calculateDaysBetween(payload.fromDate, payload.toDate);
@@ -245,9 +245,10 @@ export const planTripApi = createAsyncThunk<
       const isJwtError =
         res.status === 401 ||
         res.status === 403 ||
-        /jwt|token|unauthori[sz]ed/i.test(serverMsg);
+        /jwt|token|expir|unauthori[sz]ed/i.test(serverMsg);
       if (isJwtError) {
         dispatch(logout());
+        dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
         return rejectWithValue('Session expired or invalid token. Please log in again.');
       }
       return rejectWithValue(serverMsg);
@@ -306,6 +307,7 @@ export const saveTripPlan = createAsyncThunk<
   } catch (err) {
     if (err instanceof SaveTripAuthError) {
       dispatch(logout());
+      dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
     }
     const msg = err instanceof Error ? err.message : 'Unable to save trip plan.';
     return rejectWithValue(msg);
@@ -323,6 +325,7 @@ export const fetchMyTrips = createAsyncThunk<
   } catch (err) {
     if (err instanceof MyTripsAuthError) {
       dispatch(logout());
+      dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
     }
     const msg = err instanceof Error ? err.message : 'Unable to fetch trips right now.';
     return rejectWithValue(msg);
@@ -340,6 +343,7 @@ export const fetchTripDetails = createAsyncThunk<
   } catch (err) {
     if (err instanceof MyTripsAuthError) {
       dispatch(logout());
+      dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
     }
     const msg = err instanceof Error ? err.message : 'Unable to load trip details.';
     return rejectWithValue(msg);

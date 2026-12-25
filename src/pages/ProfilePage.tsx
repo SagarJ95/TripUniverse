@@ -1,8 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Play, Briefcase, Bookmark, Check } from 'lucide-react';
+import {
+  LogOut,
+  Play,
+  Briefcase,
+  Bookmark,
+  Check,
+  Loader2,
+  AlertCircle,
+  Lock,
+} from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { updateProfile, logout } from '../store/slices/authSlice';
+import {
+  fetchUserDetails,
+  logout,
+  updateUserDetails,
+} from '../store/slices/authSlice';
 import { fetchMyTrips } from '../store/slices/tripSlice';
 import { showToast } from '../store/slices/uiSlice';
 import { getEffectiveTripStatus } from '../services/myTripsApi';
@@ -10,10 +23,28 @@ import { getEffectiveTripStatus } from '../services/myTripsApi';
 export const ProfilePage: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const user = useAppSelector((state) => state.auth.user);
+  const { user, profileLoading, profileSaving, profileError } = useAppSelector(
+    (state) => state.auth,
+  );
   const { remoteTrips, remoteTripsLoaded, remoteTripsLoading, tripStatusOverrides } =
     useAppSelector((state) => state.trips);
   const savedCount = useAppSelector((state) => state.saved.items.length);
+
+  const [firstName, setFirstName] = useState(user.firstName);
+  const [lastName, setLastName] = useState(user.lastName);
+  const [mobile, setMobile] = useState(user.mobile);
+  const [email, setEmail] = useState(user.email);
+
+  useEffect(() => {
+    void dispatch(fetchUserDetails());
+  }, [dispatch]);
+
+  useEffect(() => {
+    setFirstName(user.firstName);
+    setLastName(user.lastName);
+    setMobile(user.mobile);
+    setEmail(user.email);
+  }, [user.firstName, user.lastName, user.mobile, user.email]);
 
   useEffect(() => {
     if (!remoteTripsLoaded && !remoteTripsLoading) {
@@ -26,16 +57,41 @@ export const ProfilePage: React.FC = () => {
     (trip, idx) => getEffectiveTripStatus(trip, idx, tripStatusOverrides) === '2',
   ).length;
 
-  const [firstName, setFirstName] = useState(user.firstName);
-  const [lastName, setLastName] = useState(user.lastName);
-  const [mobile, setMobile] = useState(user.mobile);
-  const [email, setEmail] = useState(user.email);
-  const [travelStyle, setTravelStyle] = useState(user.travelStyle);
-
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    dispatch(updateProfile({ firstName, lastName, mobile, email, travelStyle }));
-    dispatch(showToast({ message: 'Profile updated successfully', tone: 'success' }));
+    if (!firstName.trim()) {
+      dispatch(showToast({ message: 'Please enter your first name.', tone: 'warning' }));
+      return;
+    }
+    if (!mobile.trim()) {
+      dispatch(showToast({ message: 'Please enter your mobile number.', tone: 'warning' }));
+      return;
+    }
+
+    const result = await dispatch(
+      updateUserDetails({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        email: email.trim(),
+        mobile: mobile.trim(),
+      }),
+    );
+
+    if (updateUserDetails.fulfilled.match(result)) {
+      dispatch(
+        showToast({
+          message: result.payload.message || 'Profile updated successfully',
+          tone: 'success',
+        }),
+      );
+    } else if (updateUserDetails.rejected.match(result)) {
+      dispatch(
+        showToast({
+          message: result.payload || 'Failed to update profile.',
+          tone: 'warning',
+        }),
+      );
+    }
   };
 
   const handleSignOut = () => {
@@ -44,7 +100,7 @@ export const ProfilePage: React.FC = () => {
     navigate('/login');
   };
 
-  const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() || 'LX';
+  const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() || 'TU';
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -64,19 +120,19 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           <div className="mt-6 grid grid-cols-3 divide-x divide-[#ECEAF6] rounded-2xl bg-[#F8F7FC] py-3">
-            <div className="text-center px-1">
+            <div className="px-1 text-center">
               <p className="font-mono text-lg font-bold text-[#1B1446] tabular-nums">
                 {totalTripsCount}
               </p>
               <p className="text-[11px] text-[#6B6684]">Total Trips</p>
             </div>
-            <div className="text-center px-1">
+            <div className="px-1 text-center">
               <p className="font-mono text-lg font-bold text-emerald-700 tabular-nums">
                 {confirmedTripsCount}
               </p>
               <p className="text-[11px] text-[#6B6684]">Confirmed</p>
             </div>
-            <div className="text-center px-1">
+            <div className="px-1 text-center">
               <p className="font-mono text-lg font-bold text-[#1B1446] tabular-nums">
                 {savedCount}
               </p>
@@ -123,10 +179,36 @@ export const ProfilePage: React.FC = () => {
           onSubmit={handleSave}
           className="rounded-3xl border border-[#E7E5F2] bg-white p-6 sm:p-8"
         >
-          <h2 className="font-display text-xl font-bold text-[#1B1446]">Account Details</h2>
-          <p className="mt-1 text-sm text-[#5D5878]">
-            Updates are stored directly in your Redux state and synced across the app.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#1B1446]">Account Details</h2>
+              <p className="mt-1 text-sm text-[#5D5878]">
+                View and update your account details synced with your profile.
+              </p>
+            </div>
+            {profileLoading && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6C3FF5]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading details…
+              </span>
+            )}
+          </div>
+
+          {profileError && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-900">
+              <div className="flex items-start gap-2 text-xs">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{profileError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void dispatch(fetchUserDetails())}
+                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -137,8 +219,9 @@ export const ProfilePage: React.FC = () => {
                 id="pf-first"
                 type="text"
                 value={firstName}
+                disabled={profileSaving}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none"
+                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none disabled:opacity-65"
               />
             </div>
             <div>
@@ -149,8 +232,9 @@ export const ProfilePage: React.FC = () => {
                 id="pf-last"
                 type="text"
                 value={lastName}
+                disabled={profileSaving}
                 onChange={(e) => setLastName(e.target.value)}
-                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none"
+                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none disabled:opacity-65"
               />
             </div>
             <div>
@@ -161,48 +245,49 @@ export const ProfilePage: React.FC = () => {
                 id="pf-mobile"
                 type="tel"
                 value={mobile}
+                disabled={profileSaving}
                 onChange={(e) => setMobile(e.target.value)}
-                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none tabular-nums"
+                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none tabular-nums disabled:opacity-65"
               />
             </div>
             <div>
-              <label htmlFor="pf-email" className="mb-1.5 block text-xs font-semibold text-[#1B1446]">
+              <label
+                htmlFor="pf-email"
+                className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#1B1446]"
+              >
                 Email Address
+                <Lock className="h-3 w-3 text-[#7C7796]" />
               </label>
               <input
                 id="pf-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-[#E2DDF0] px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none"
+                disabled
+                readOnly
+                aria-disabled="true"
+                className="w-full cursor-not-allowed rounded-xl border border-[#E2DDF0] bg-[#F4F2FA] px-3.5 py-2.5 text-sm text-[#6B6684] focus:outline-none"
               />
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="pf-style" className="mb-1.5 block text-xs font-semibold text-[#1B1446]">
-                Preferred Travel Style
-              </label>
-              <select
-                id="pf-style"
-                value={travelStyle}
-                onChange={(e) => setTravelStyle(e.target.value)}
-                className="w-full rounded-xl border border-[#E2DDF0] bg-white px-3.5 py-2.5 text-sm text-[#1B1446] focus:border-[#6C3FF5] focus:outline-none"
-              >
-                <option value="Heritage & City Breaks">Heritage &amp; City Breaks</option>
-                <option value="Coastal & Leisure">Coastal &amp; Leisure</option>
-                <option value="Mountain Treks">Mountain Treks</option>
-                <option value="Culinary & Markets">Culinary &amp; Markets</option>
-                <option value="Family Escapes">Family Escapes</option>
-              </select>
+              <p className="mt-1 text-[11px] text-[#7C7796]">Email address cannot be changed.</p>
             </div>
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-3">
             <button
               type="submit"
-              className="btn-brand-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+              disabled={profileSaving || profileLoading}
+              className="btn-brand-gradient inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-65"
             >
-              <Check className="h-4 w-4" />
-              Save Changes
+              {profileSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4" />
+                  Save Changes
+                </>
+              )}
             </button>
           </div>
         </form>

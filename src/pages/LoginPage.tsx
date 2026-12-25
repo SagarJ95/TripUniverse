@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   User,
   UserPlus,
-  Smartphone,
+  Mail,
   Lock,
   Eye,
   EyeOff,
@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import { AuthBackdrop } from '../components/AuthBackdrop';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { clearAuthError, loginUser } from '../store/slices/authSlice';
+import {
+  clearAuthError,
+  isJwtExpired,
+  isJwtFormat,
+  loginUser,
+  normalizeToken,
+} from '../store/slices/authSlice';
 import { showToast } from '../store/slices/uiSlice';
 
 export const LoginPage: React.FC = () => {
@@ -26,12 +32,11 @@ export const LoginPage: React.FC = () => {
 
   const locationState = location.state as {
     from?: { pathname?: string };
-    mobile?: string;
+    email?: string;
   } | null;
   const returnTo = locationState?.from?.pathname || '/home';
 
-  const [countryCode, setCountryCode] = useState('+91');
-  const [mobile, setMobile] = useState(locationState?.mobile ?? '');
+  const [email, setEmail] = useState(locationState?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -42,16 +47,21 @@ export const LoginPage: React.FC = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (isAuthenticated && token) {
+    const cleanToken = normalizeToken(token);
+    if (isAuthenticated && isJwtFormat(cleanToken) && !isJwtExpired(cleanToken)) {
       navigate(returnTo, { replace: true });
     }
   }, [isAuthenticated, token, navigate, returnTo]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedMobile = mobile.trim();
-    if (!cleanedMobile) {
-      setValidationError('Please enter your mobile number.');
+    const cleanedEmail = email.trim();
+    if (!cleanedEmail) {
+      setValidationError('Please enter your email address.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      setValidationError('Please enter a valid email address.');
       return;
     }
     if (!password) {
@@ -62,9 +72,8 @@ export const LoginPage: React.FC = () => {
 
     const resultAction = await dispatch(
       loginUser({
-        mobile: cleanedMobile,
+        email: cleanedEmail,
         password,
-        countryCode,
       }),
     );
 
@@ -101,40 +110,28 @@ export const LoginPage: React.FC = () => {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
-            htmlFor="login-mobile"
+            htmlFor="login-email"
             className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[#1B1446]"
           >
-            <Smartphone className="h-4 w-4 text-[#6C3FF5]" />
-            Mobile No.
+            <Mail className="h-4 w-4 text-[#6C3FF5]" />
+            Email
           </label>
           <div className="flex items-center rounded-xl border border-[#E2DDF0] bg-white px-3 focus-within:border-[#6C3FF5] focus-within:ring-2 focus-within:ring-[#6C3FF5]/15">
-            <Smartphone className="h-4 w-4 shrink-0 text-[#8B85A6]" />
+            <Mail className="h-4 w-4 shrink-0 text-[#8B85A6]" />
             <input
-              id="login-mobile"
-              type="tel"
-              value={mobile}
+              id="login-email"
+              type="email"
+              value={email}
               onChange={(e) => {
-                setMobile(e.target.value);
+                setEmail(e.target.value);
                 if (validationError) setValidationError('');
                 if (authError) dispatch(clearAuthError());
               }}
-              placeholder="Enter your mobile number"
-              autoComplete="tel"
-              className="w-full bg-transparent px-2.5 py-3 text-sm text-[#1B1446] placeholder:text-[#9690AE] focus:outline-none tabular-nums"
+              placeholder="Enter your email address"
+              autoComplete="email"
+              className="w-full bg-transparent px-2.5 py-3 text-sm text-[#1B1446] placeholder:text-[#9690AE] focus:outline-none"
               disabled={loading}
             />
-            <select
-              aria-label="Country code"
-              value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              disabled={loading}
-              className="shrink-0 bg-transparent text-sm font-medium text-[#1B1446] focus:outline-none"
-            >
-              <option value="+91">+91</option>
-              <option value="+1">+1</option>
-              <option value="+44">+44</option>
-              <option value="+971">+971</option>
-            </select>
           </div>
         </div>
 
@@ -186,7 +183,7 @@ export const LoginPage: React.FC = () => {
 
         {forgotOpen && (
           <div className="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] p-3 text-xs text-[#3B2A7A]">
-            Sign in with your registered mobile number and password, or register a new account on the Sign Up tab.
+            Sign in with your registered email address and password, or register a new account on the Sign Up tab.
           </div>
         )}
 

@@ -23,7 +23,6 @@ import {
   loadSavedPlan,
   deleteSavedPlan,
   setRemoteTripStatus,
-  setSavedPlanStatus,
 } from '../store/slices/tripSlice';
 import { showToast } from '../store/slices/uiSlice';
 import { formatINR, formatShortDate } from '../data/travelCatalog';
@@ -370,48 +369,6 @@ export const TripsPage: React.FC = () => {
                     <span className="font-mono font-semibold text-[#1B1446] tabular-nums">
                       {formatINR(plan.budget)}
                     </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatch(setSavedPlanStatus({ id: plan.id, status: '2' }));
-                        dispatch(
-                          showToast({
-                            message: `${plan.title} marked as Confirmed`,
-                            tone: 'success',
-                          }),
-                        );
-                      }}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                        plan.status === '2'
-                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Confirmed
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatch(setSavedPlanStatus({ id: plan.id, status: '0' }));
-                        dispatch(
-                          showToast({
-                            message: `${plan.title} marked as Cancelled`,
-                            tone: 'warning',
-                          }),
-                        );
-                      }}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                        plan.status === '0'
-                          ? 'border-rose-600 bg-rose-600 text-white shadow-xs'
-                          : 'border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300 hover:bg-rose-100'
-                      }`}
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      Cancelled
-                    </button>
                   </div>
                   <div className="flex items-center gap-2">
                     <button

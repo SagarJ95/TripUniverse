@@ -1,4 +1,4 @@
-import { isJwtFormat, normalizeToken } from '../store/slices/authSlice';
+import { isJwtExpired, isJwtFormat, normalizeToken } from '../store/slices/authSlice';
 
 export const MY_TRIPS_API_URL =
   'https://travel-trip-site.onrender.com/api/ai/travel/trip_list_api';
@@ -403,10 +403,8 @@ export async function fetchMyTripsFromServer(
   token: string | null,
 ): Promise<ApiMyTripRecord[]> {
   const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken)) {
-    throw new MyTripsAuthError(
-      'Your session token is missing or invalid. Please log in again to view your trips.',
-    );
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
+    throw new MyTripsAuthError('Session expired. Please log in again.');
   }
 
   const res = await fetch(MY_TRIPS_API_URL, {
@@ -451,7 +449,7 @@ export async function fetchMyTripsFromServer(
     if (
       res.status === 401 ||
       res.status === 403 ||
-      /jwt|token|invalid token|unauthori[sz]ed/i.test(message)
+      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
     ) {
       throw new MyTripsAuthError('Session expired or invalid token. Please log in again.');
     }
@@ -472,10 +470,8 @@ export async function fetchTripDetailsById(
   fallbackTrip?: ApiMyTripRecord,
 ): Promise<NormalizedTripDetailsResult> {
   const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken)) {
-    throw new MyTripsAuthError(
-      'Your session token is missing or invalid. Please log in again to view trip details.',
-    );
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
+    throw new MyTripsAuthError('Session expired. Please log in again.');
   }
 
   const numericId =
@@ -559,7 +555,7 @@ export async function fetchTripDetailsById(
     if (
       res.status === 401 ||
       res.status === 403 ||
-      /jwt|token|invalid token|unauthori[sz]ed/i.test(message)
+      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
     ) {
       throw new MyTripsAuthError('Session expired or invalid token. Please log in again.');
     }

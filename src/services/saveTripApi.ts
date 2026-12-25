@@ -1,5 +1,5 @@
 import { calculateDaysBetween } from '../data/travelCatalog';
-import { isJwtFormat, normalizeToken } from '../store/slices/authSlice';
+import { isJwtExpired, isJwtFormat, normalizeToken } from '../store/slices/authSlice';
 
 export const SAVE_TRIP_API_URL =
   'https://travel-trip-site.onrender.com/api/ai/travel/save_trip';
@@ -168,9 +168,9 @@ export async function saveTripToServer(
   planForm?: SaveTripFormFallback,
 ): Promise<{ syncedRemote: boolean; serverId?: string | number }> {
   const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken)) {
+  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
     throw new SaveTripAuthError(
-      'Your session token is missing or invalid. Please log in again to save your trip.',
+      'Session expired or invalid token. Please log in again.',
     );
   }
 
@@ -202,7 +202,7 @@ export async function saveTripToServer(
     if (
       res.status === 401 ||
       res.status === 403 ||
-      /jwt|token|unauthori[sz]ed/i.test(message)
+      /jwt|token|expir|unauthori[sz]ed/i.test(message)
     ) {
       throw new SaveTripAuthError('Session expired or invalid token. Please log in again.');
     }

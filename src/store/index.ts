@@ -1,5 +1,5 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import authReducer, { isJwtFormat, normalizeToken } from './slices/authSlice';
+import authReducer, { isJwtExpired, isJwtFormat, normalizeToken } from './slices/authSlice';
 import tripReducer, { EMPTY_PLAN_FORM } from './slices/tripSlice';
 import bookingsReducer from './slices/bookingsSlice';
 import itineraryReducer from './slices/itinerarySlice';
@@ -29,13 +29,16 @@ function loadPersistedState() {
     if (parsed && typeof parsed === 'object') {
       if (parsed.auth && typeof parsed.auth === 'object') {
         const cleanedToken = normalizeToken(parsed.auth.token);
-        const hasValidToken = isJwtFormat(cleanedToken);
+        const hasValidToken = isJwtFormat(cleanedToken) && !isJwtExpired(cleanedToken);
         parsed.auth = {
           ...parsed.auth,
           isAuthenticated: Boolean(parsed.auth.isAuthenticated && hasValidToken),
           token: hasValidToken ? cleanedToken : null,
           loading: false,
           error: null,
+          profileLoading: false,
+          profileSaving: false,
+          profileError: null,
         };
       }
       if (parsed.trips && typeof parsed.trips === 'object') {

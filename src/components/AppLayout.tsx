@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { markAllNotificationsRead } from '../store/slices/uiSlice';
 import { clearPlanSession } from '../store/slices/tripSlice';
 import { ExploreSubNav } from './ExploreSubNav';
-import { ToastBanner } from './ToastBanner';
+import { MobileBottomNav } from './MobileBottomNav';
 
 const NAV_ITEMS = [
   { to: '/home', label: 'Home', Icon: Home, end: true },
@@ -185,41 +185,8 @@ export const AppLayout: React.FC = () => {
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar (under 15% sticky height cap with compact header) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E7E5F2] bg-white/95 backdrop-blur-md lg:hidden"
-      >
-        <div className="grid h-16 grid-cols-5 items-center">
-          {NAV_ITEMS.map(({ to, label, Icon, end, matchPrefix }) => {
-            const active = matchPrefix
-              ? location.pathname.startsWith(matchPrefix)
-              : end
-                ? location.pathname === '/home'
-                : location.pathname.startsWith(to);
-            return (
-              <NavLink
-                key={label}
-                to={to}
-                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-                  active ? 'text-[#6C3FF5]' : 'text-[#6B6684]'
-                }`}
-              >
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#6C3FF5] text-white' : 'text-[#6B6684]'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" strokeWidth={active ? 2.2 : 1.8} />
-                </span>
-                <span className="truncate">{label}</span>
-              </NavLink>
-            );
-          })}
-        </div>
-      </nav>
-
-      <ToastBanner />
+      {/* Mobile Curved-Notch Bottom Navigation Bar */}
+      <MobileBottomNav />
     </div>
   );
 };

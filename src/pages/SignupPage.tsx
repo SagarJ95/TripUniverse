@@ -71,7 +71,7 @@ export const SignupPage: React.FC = () => {
         );
         navigate('/login', {
           replace: true,
-          state: { mobile: mobile.trim(), from: { pathname: '/home' } },
+          state: { email: email.trim(), from: { pathname: '/home' } },
         });
       }
     }
