@@ -257,7 +257,7 @@ const emptyUser: UserProfile = {
   travelStyle: 'Heritage & City Breaks',
 };
 
-const initialState: AuthState = {
+export const initialState: AuthState = {
   isAuthenticated: false,
   sessionChecked: false,
   expiresAt: null,

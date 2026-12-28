@@ -98,7 +98,7 @@ export interface TripState {
   tripStatusOverrides: Record<string, '0' | '2'>;
 }
 
-const initialState: TripState = {
+export const initialState: TripState = {
   activeTripId: 'trip-delhi',
   trips: [
     {
