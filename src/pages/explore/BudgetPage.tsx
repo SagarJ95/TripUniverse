@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Building2,
   Utensils,
@@ -90,14 +91,50 @@ export const BudgetPage: React.FC = () => {
 
   const allocatedSum = categories.reduce((sum, c) => sum + c.amount, 0) || Math.max(1, totalBudget);
 
+  if (!apiBudget && totalBudget <= 0) {
+    return (
+      <div className="space-y-5">
+        <div className="rounded-3xl border border-[#E7E5F2] bg-white p-6">
+          <h1 className="font-display text-2xl font-bold text-[#1B1446]">Trip Budget</h1>
+          <p className="mt-1 text-sm text-[#5D5878]">Cost breakdown from your planned trip</p>
+        </div>
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DDD6FE] bg-white px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2EDFF] text-[#6C3FF5]">
+            <Wallet className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 font-display text-lg font-bold text-[#1B1446]">
+            No budget breakdown available
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-[#5D5878]">
+            Plan a new trip or open one from My Trips to view the estimated budget breakdown.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/explore/plan"
+              className="btn-brand-gradient rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Plan a Trip
+            </Link>
+            <Link
+              to="/trips"
+              className="rounded-xl border border-[#DDD8EE] bg-white px-5 py-2.5 text-sm font-semibold text-[#1B1446] hover:border-[#C4B5FD]"
+            >
+              Open My Trips
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const tripTitle = apiData?.planInfo
     ? `${apiData.planInfo.from || activeTrip?.fromCity || 'Origin'} → ${apiData.planInfo.to || activeTrip?.toCity || 'Destination'}`
     : activeTrip?.title ?? 'Trip Budget';
 
+  const startDate = apiData?.planInfo?.startDate ?? activeTrip?.fromDate ?? '';
+  const endDate = apiData?.planInfo?.endDate ?? activeTrip?.toDate ?? '';
   const tripDates =
-    apiData?.planInfo?.startDate && apiData?.planInfo?.endDate
-      ? `${formatShortDate(apiData.planInfo.startDate)} – ${formatShortDate(apiData.planInfo.endDate)}`
-      : `${formatShortDate(activeTrip?.fromDate ?? '2026-10-12')} – ${formatShortDate(activeTrip?.toDate ?? '2026-10-14')}`;
+    startDate && endDate ? `${formatShortDate(startDate)} – ${formatShortDate(endDate)}` : '';
 
   return (
     <div className="space-y-6">

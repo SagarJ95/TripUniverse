@@ -30,14 +30,6 @@ interface MapPoint {
   lat: number;
 }
 
-const FALLBACK_COORDS: GeoCoord[] = [
-  { lng: 77.209, lat: 28.6139 },
-  { lng: 77.2195, lat: 28.6129 },
-  { lng: 77.2295, lat: 28.6129 },
-  { lng: 77.241, lat: 28.6279 },
-  { lng: 77.241, lat: 28.6562 },
-];
-
 const SVG_W = 820;
 const SVG_H = 460;
 
@@ -54,7 +46,7 @@ function haversineKm(a: GeoCoord, b: GeoCoord): number {
 }
 
 function sampleCoords(coords: [number, number][], maxPoints = 240): GeoCoord[] {
-  if (coords.length < 2) return FALLBACK_COORDS;
+  if (coords.length < 2) return [];
   const step = Math.max(1, Math.floor(coords.length / maxPoints));
   return coords
     .filter((_, idx) => idx % step === 0 || idx === coords.length - 1)
@@ -86,7 +78,7 @@ export const RoutePage: React.FC = () => {
 
   const hasApiRoute = rawCoords.length >= 2;
   const sampled = useMemo(
-    () => (hasApiRoute ? sampleCoords(rawCoords) : FALLBACK_COORDS),
+    () => (hasApiRoute ? sampleCoords(rawCoords) : []),
     [hasApiRoute, rawCoords],
   );
 
@@ -412,6 +404,42 @@ export const RoutePage: React.FC = () => {
         : 'Ready to track real-time location',
     );
   };
+
+  if (!hasApiRoute || points.length < 2) {
+    return (
+      <div className="space-y-5">
+        <div className="rounded-3xl border border-[#E7E5F2] bg-white p-6">
+          <h1 className="font-display text-2xl font-bold text-[#1B1446]">Route Map</h1>
+          <p className="mt-1 text-sm text-[#5D5878]">Live route geometry and GPS navigation for your planned trip</p>
+        </div>
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DDD6FE] bg-white px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2EDFF] text-[#6C3FF5]">
+            <Navigation2 className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 font-display text-lg font-bold text-[#1B1446]">
+            No route available yet
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-[#5D5878]">
+            Plan a new trip or open one from My Trips to load the route map and GPS waypoints.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/explore/plan"
+              className="btn-brand-gradient rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Plan a Trip
+            </Link>
+            <Link
+              to="/trips"
+              className="rounded-xl border border-[#DDD8EE] bg-white px-5 py-2.5 text-sm font-semibold text-[#1B1446] hover:border-[#C4B5FD]"
+            >
+              Open My Trips
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const clampedIdx = Math.min(points.length - 1, Math.max(0, activeIndex));
   const progress = points.length > 1 ? clampedIdx / (points.length - 1) : 0;

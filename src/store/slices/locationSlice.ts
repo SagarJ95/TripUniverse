@@ -30,27 +30,27 @@ function haversineKm(a: GeoPoint, b: GeoPoint): number {
 }
 
 const initialOrigin: GeoPoint = {
-  name: 'The Lodhi',
-  address: 'The Lodhi, Lodhi Road, New Delhi',
-  lat: 28.5916,
-  lng: 77.2295,
+  name: '',
+  address: '',
+  lat: 0,
+  lng: 0,
 };
 
 const initialDestination: GeoPoint = {
-  name: 'India Gate',
-  address: 'India Gate, New Delhi',
-  lat: 28.6129,
-  lng: 77.2295,
+  name: '',
+  address: '',
+  lat: 0,
+  lng: 0,
 };
 
 const initialState: LocationState = {
   origin: initialOrigin,
   destination: initialDestination,
-  distanceKm: 6.2,
-  durationMin: 18,
-  waypointCount: 24,
+  distanceKm: 0,
+  durationMin: 0,
+  waypointCount: 0,
   navigating: false,
-  navProgress: 0.48,
+  navProgress: 0,
 };
 
 const locationSlice = createSlice({
@@ -64,16 +64,11 @@ const locationSlice = createSlice({
       state.origin = action.payload.origin;
       state.destination = action.payload.destination;
       const dist = haversineKm(action.payload.origin, action.payload.destination);
-      state.distanceKm =
-        action.payload.origin.name === 'The Lodhi' &&
-        action.payload.destination.name === 'India Gate'
-          ? 6.2
-          : dist;
-      state.durationMin =
-        state.distanceKm === 6.2 ? 18 : Math.max(8, Math.round(state.distanceKm * 3.1));
-      state.waypointCount = Math.max(12, Math.round(state.distanceKm * 4));
+      state.distanceKm = dist;
+      state.durationMin = Math.max(8, Math.round(dist * 3.1));
+      state.waypointCount = Math.max(12, Math.round(dist * 4));
       state.navigating = false;
-      state.navProgress = 0.08;
+      state.navProgress = 0;
     },
     swapLocations: (state) => {
       const temp = state.origin;

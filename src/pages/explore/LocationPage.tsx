@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, ArrowDown, ArrowRight } from 'lucide-react';
 import { formatShortDate } from '../../data/travelCatalog';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -17,6 +17,14 @@ export const LocationPage: React.FC = () => {
   const apiLoc = apiData?.location?.[0];
   const apiFrom = apiLoc?.from?.value;
   const apiTo = apiLoc?.to?.value;
+
+  const hasApiFrom = Boolean(
+    apiFrom && typeof apiFrom.latitude === 'number' && typeof apiFrom.longitude === 'number',
+  );
+  const hasApiTo = Boolean(
+    apiTo && typeof apiTo.latitude === 'number' && typeof apiTo.longitude === 'number',
+  );
+  const hasStoredCoords = Boolean(origin.address && destination.address);
 
   const currentFrom: GeoPoint = useMemo(() => {
     if (apiFrom && typeof apiFrom.latitude === 'number' && typeof apiFrom.longitude === 'number') {
@@ -44,6 +52,42 @@ export const LocationPage: React.FC = () => {
     return destination;
   }, [apiTo, apiData?.planInfo?.to, destination]);
 
+  if (!hasApiFrom && !hasApiTo && !hasStoredCoords) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[#1B1446]">Trip Locations</h1>
+          <p className="mt-1 text-sm text-[#6B6684]">Origin and destination coordinates from your planned trip</p>
+        </div>
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DDD6FE] bg-white px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2EDFF] text-[#6C3FF5]">
+            <MapPin className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 font-display text-lg font-bold text-[#1B1446]">
+            No location coordinates available
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-[#5D5878]">
+            Plan a new trip or open one from My Trips to view coordinates and routes.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/explore/plan"
+              className="btn-brand-gradient rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Plan a Trip
+            </Link>
+            <Link
+              to="/trips"
+              className="rounded-xl border border-[#DDD8EE] bg-white px-5 py-2.5 text-sm font-semibold text-[#1B1446] hover:border-[#C4B5FD]"
+            >
+              Open My Trips
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const handleOpenRoute = () => {
     dispatch(setRoutePoints({ origin: currentFrom, destination: currentTo }));
     navigate('/explore/route');
@@ -53,16 +97,16 @@ export const LocationPage: React.FC = () => {
     ? `${apiData.planInfo.from || activeTrip?.fromCity || 'Origin'} → ${apiData.planInfo.to || activeTrip?.toCity || 'Destination'}`
     : activeTrip?.title ?? 'Trip Locations';
 
+  const startDate = apiData?.planInfo?.startDate ?? activeTrip?.fromDate ?? '';
+  const endDate = apiData?.planInfo?.endDate ?? activeTrip?.toDate ?? '';
   const tripDates =
-    apiData?.planInfo?.startDate && apiData?.planInfo?.endDate
-      ? `${formatShortDate(apiData.planInfo.startDate)} – ${formatShortDate(apiData.planInfo.endDate)}`
-      : `${formatShortDate(activeTrip?.fromDate ?? '2026-10-12')} – ${formatShortDate(activeTrip?.toDate ?? '2026-10-14')}`;
+    startDate && endDate ? `${formatShortDate(startDate)} – ${formatShortDate(endDate)}` : '';
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
         <h1 className="font-display text-2xl font-bold text-[#1B1446]">{tripTitle}</h1>
-        <p className="mt-1 text-sm text-[#6B6684]">{tripDates}</p>
+        {tripDates && <p className="mt-1 text-sm text-[#6B6684]">{tripDates}</p>}
       </div>
 
       {/* From Location Card (Click redirects directly to Route) */}
@@ -128,3 +172,4 @@ export const LocationPage: React.FC = () => {
     </div>
   );
 };
+

@@ -25,32 +25,7 @@ export interface UiState {
 
 const initialState: UiState = {
   hasSeenIntro: false,
-  notifications: [
-    {
-      id: 'nt-1',
-      title: 'Hotel reservation confirmed',
-      detail: 'The Lodhi check-in is scheduled for 12 Oct at 2:00 PM.',
-      time: '2h ago',
-      read: false,
-      linkTo: '/trips',
-    },
-    {
-      id: 'nt-2',
-      title: 'New Delhi forecast update',
-      detail: 'Clear sunny skies expected for your morning India Gate visit.',
-      time: '6h ago',
-      read: false,
-      linkTo: '/explore/weather',
-    },
-    {
-      id: 'nt-3',
-      title: 'Itinerary synced',
-      detail: '7 stops organized across 3 days for New Delhi Trip.',
-      time: 'Yesterday',
-      read: true,
-      linkTo: '/explore/itinerary',
-    },
-  ],
+  notifications: [],
   toast: null,
 };
 

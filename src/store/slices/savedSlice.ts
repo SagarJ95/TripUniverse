@@ -17,38 +17,7 @@ export interface SavedState {
 }
 
 const initialState: SavedState = {
-  items: [
-    {
-      id: 'htl-lodhi',
-      kind: 'hotel',
-      title: 'The Lodhi',
-      subtitle: 'Lodhi Road, New Delhi',
-      meta: '₹18,500 / night',
-      artwork: 'the-lodhi',
-      routeTarget: '/explore/hotels',
-      city: 'New Delhi',
-    },
-    {
-      id: 'plc-humayun-tomb',
-      kind: 'place',
-      title: "Humayun's Tomb",
-      subtitle: 'Nizamuddin, New Delhi',
-      meta: 'Monument · Evening',
-      artwork: 'humayun-tomb',
-      routeTarget: '/explore/places',
-      city: 'New Delhi',
-    },
-    {
-      id: 'dest-goa',
-      kind: 'destination',
-      title: 'Coastal Goa',
-      subtitle: 'India',
-      meta: 'Best Nov – Feb',
-      artwork: 'beach',
-      routeTarget: '/explore/plan',
-      city: 'Goa',
-    },
-  ],
+  items: [],
 };
 
 const savedSlice = createSlice({

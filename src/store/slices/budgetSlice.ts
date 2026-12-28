@@ -31,61 +31,16 @@ export interface BudgetState {
 }
 
 const initialState: BudgetState = {
-  totalBudget: 68500,
+  totalBudget: 0,
   categories: [
-    { id: 'hotels', label: 'Hotels', allocated: 45000, spent: 36000 },
-    { id: 'food', label: 'Food & Dining', allocated: 8000, spent: 6000 },
-    { id: 'transport', label: 'Transport', allocated: 12000, spent: 6000 },
-    { id: 'attractions', label: 'Attractions & Tickets', allocated: 3500, spent: 3500 },
-    { id: 'shopping', label: 'Shopping', allocated: 5000, spent: 2000 },
-    { id: 'misc', label: 'Misc', allocated: 2000, spent: 1400 },
+    { id: 'hotels', label: 'Hotels', allocated: 0, spent: 0 },
+    { id: 'food', label: 'Food & Dining', allocated: 0, spent: 0 },
+    { id: 'transport', label: 'Transport', allocated: 0, spent: 0 },
+    { id: 'attractions', label: 'Attractions & Tickets', allocated: 0, spent: 0 },
+    { id: 'shopping', label: 'Shopping', allocated: 0, spent: 0 },
+    { id: 'misc', label: 'Misc', allocated: 0, spent: 0 },
   ],
-  expenses: [
-    {
-      id: 'exp-1',
-      categoryId: 'hotels',
-      title: 'The Lodhi (2 nights)',
-      amount: 36000,
-      date: '2026-10-01',
-      linkedBookingId: 'bk-init-hotel',
-    },
-    {
-      id: 'exp-2',
-      categoryId: 'transport',
-      title: 'Rajdhani Express 12952',
-      amount: 6000,
-      date: '2026-10-02',
-      linkedBookingId: 'bk-init-train',
-    },
-    {
-      id: 'exp-3',
-      categoryId: 'food',
-      title: 'Old Delhi culinary trail',
-      amount: 6000,
-      date: '2026-10-12',
-    },
-    {
-      id: 'exp-4',
-      categoryId: 'attractions',
-      title: 'Monument passes & entry tickets',
-      amount: 3500,
-      date: '2026-10-12',
-    },
-    {
-      id: 'exp-5',
-      categoryId: 'shopping',
-      title: 'Handcrafts at Chandni Chowk',
-      amount: 2000,
-      date: '2026-10-13',
-    },
-    {
-      id: 'exp-6',
-      categoryId: 'misc',
-      title: 'Local cabs & tips',
-      amount: 1400,
-      date: '2026-10-13',
-    },
-  ],
+  expenses: [],
 };
 
 const budgetSlice = createSlice({

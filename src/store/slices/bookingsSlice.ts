@@ -18,32 +18,7 @@ export interface BookingsState {
 }
 
 const initialState: BookingsState = {
-  items: [
-    {
-      id: 'bk-init-hotel',
-      tripId: 'trip-delhi',
-      type: 'hotel',
-      title: 'The Lodhi',
-      subtitle: 'Lodhi Road, New Delhi',
-      dateLabel: '12 Oct – 14 Oct · 2 nights',
-      tierLabel: 'Deluxe Suite',
-      amount: 36000,
-      confirmationCode: 'LNX-HTL-8421',
-      bookedAt: '2026-10-01',
-    },
-    {
-      id: 'bk-init-train',
-      tripId: 'trip-delhi',
-      type: 'train',
-      title: 'Rajdhani Express 12952',
-      subtitle: 'NDLS → BCT · 16:55 – 08:25',
-      dateLabel: '12 Oct · 2 Travelers',
-      tierLabel: '1A',
-      amount: 6000,
-      confirmationCode: 'LNX-TRN-2952',
-      bookedAt: '2026-10-02',
-    },
-  ],
+  items: [],
 };
 
 const bookingsSlice = createSlice({

@@ -121,31 +121,37 @@ export const AppLayout: React.FC = () => {
                     )}
                   </div>
                   <div className="divide-y divide-[#F0EEF7]">
-                    {notifications.slice(0, 5).map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setNotifOpen(false);
-                          navigate(item.linkTo);
-                        }}
-                        className="block w-full py-2.5 text-left transition-colors hover:bg-[#F8F7FC] rounded-lg px-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`text-xs font-semibold ${
-                              item.read ? 'text-[#5D5878]' : 'text-[#1B1446]'
-                            }`}
-                          >
-                            {item.title}
-                          </span>
-                          <span className="shrink-0 text-[11px] text-[#837DA1]">
-                            {item.time}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#6B6684]">{item.detail}</p>
-                      </button>
-                    ))}
+                    {notifications.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-[#6B6684]">
+                        No notifications yet.
+                      </p>
+                    ) : (
+                      notifications.slice(0, 5).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            navigate(item.linkTo);
+                          }}
+                          className="block w-full py-2.5 text-left transition-colors hover:bg-[#F8F7FC] rounded-lg px-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-xs font-semibold ${
+                                item.read ? 'text-[#5D5878]' : 'text-[#1B1446]'
+                              }`}
+                            >
+                              {item.title}
+                            </span>
+                            <span className="shrink-0 text-[11px] text-[#837DA1]">
+                              {item.time}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#6B6684]">{item.detail}</p>
+                        </button>
+                      ))
+                    )}
                   </div>
                 </div>
               </>
