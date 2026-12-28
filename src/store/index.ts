@@ -1,5 +1,5 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import authReducer, { isJwtExpired, isJwtFormat, normalizeToken } from './slices/authSlice';
+import authReducer from './slices/authSlice';
 import tripReducer, { EMPTY_PLAN_FORM } from './slices/tripSlice';
 import bookingsReducer from './slices/bookingsSlice';
 import itineraryReducer from './slices/itinerarySlice';
@@ -28,12 +28,14 @@ function loadPersistedState() {
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
       if (parsed.auth && typeof parsed.auth === 'object') {
-        const cleanedToken = normalizeToken(parsed.auth.token);
-        const hasValidToken = isJwtFormat(cleanedToken) && !isJwtExpired(cleanedToken);
+        // Strip any legacy token immediately; session lives exclusively in the HttpOnly cookie
+        const { token: _legacyToken, ...restAuth } = parsed.auth as Record<string, unknown>;
+        void _legacyToken;
         parsed.auth = {
-          ...parsed.auth,
-          isAuthenticated: Boolean(parsed.auth.isAuthenticated && hasValidToken),
-          token: hasValidToken ? cleanedToken : null,
+          ...restAuth,
+          isAuthenticated: false,
+          sessionChecked: false,
+          expiresAt: null,
           loading: false,
           error: null,
           profileLoading: false,
@@ -80,6 +82,21 @@ export const store = configureStore({
   preloadedState: loadPersistedState(),
 });
 
+// Immediately scrub any legacy token persisted in localStorage before this update
+try {
+  const existing = localStorage.getItem(STORAGE_KEY);
+  if (existing && existing.includes('"token"')) {
+    const parsed = JSON.parse(existing) as Record<string, unknown>;
+    if (parsed.auth && typeof parsed.auth === 'object') {
+      delete (parsed.auth as Record<string, unknown>).token;
+      delete (parsed.auth as Record<string, unknown>).isAuthenticated;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    }
+  }
+} catch {
+  // Ignore storage errors
+}
+
 let lastRawPlan: Record<string, unknown> | null = null;
 let lastCompactedPlan: Record<string, unknown> | null = null;
 
@@ -124,8 +141,11 @@ function compactPlanResponseForStorage(
 store.subscribe(() => {
   try {
     const state = store.getState();
+    // Never persist auth tokens or auth session flags into localStorage
     const persisted = {
-      auth: state.auth,
+      auth: {
+        user: state.auth.user,
+      },
       trips: {
         ...state.trips,
         planResponse: compactPlanResponseForStorage(state.trips.planResponse),

@@ -1,10 +1,6 @@
-import { isJwtExpired, isJwtFormat, normalizeToken } from '../store/slices/authSlice';
-
-export const MY_TRIPS_API_URL =
-  'https://travel-trip-site.onrender.com/api/ai/travel/trip_list_api';
-
-export const TRIP_DETAILS_API_URL =
-  'https://travel-trip-site.onrender.com/api/ai/travel/trip_list_api_based_id';
+export const MY_TRIPS_API_URL = '/api/travel/trips';
+export const TRIP_DETAILS_API_URL = '/api/travel/trip_details';
+const CSRF_HEADERS = { 'X-Requested-With': 'TripUniverse' };
 
 export interface ApiMyTripRecord {
   id?: string | number;
@@ -399,19 +395,12 @@ export function normalizeTripDetailsResponse(
   };
 }
 
-export async function fetchMyTripsFromServer(
-  token: string | null,
-): Promise<ApiMyTripRecord[]> {
-  const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
-    throw new MyTripsAuthError('Session expired. Please log in again.');
-  }
-
+export async function fetchMyTripsFromServer(): Promise<ApiMyTripRecord[]> {
   const res = await fetch(MY_TRIPS_API_URL, {
     method: 'GET',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${cleanToken}`,
     },
   });
 
@@ -446,12 +435,8 @@ export async function fetchMyTripsFromServer(
         ? 'Session expired or unauthorized. Please log in again.'
         : `Failed to load trips (${res.status || 'Error'}). Please try again.`,
     );
-    if (
-      res.status === 401 ||
-      res.status === 403 ||
-      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
-    ) {
-      throw new MyTripsAuthError('Session expired or invalid token. Please log in again.');
+    if (res.status === 401 || res.status === 403) {
+      throw new MyTripsAuthError('Session expired. Please log in again.');
     }
     throw new Error(message);
   }
@@ -466,14 +451,8 @@ export async function fetchMyTripsFromServer(
 
 export async function fetchTripDetailsById(
   tripId: string | number,
-  token: string | null,
   fallbackTrip?: ApiMyTripRecord,
 ): Promise<NormalizedTripDetailsResult> {
-  const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
-    throw new MyTripsAuthError('Session expired. Please log in again.');
-  }
-
   const numericId =
     typeof tripId === 'number'
       ? tripId
@@ -481,83 +460,41 @@ export async function fetchTripDetailsById(
         ? Number(tripId)
         : tripId;
 
-  const parseResponse = async (response: Response) => {
-    const rawText = await response.text();
-    let parsed: unknown = null;
-    if (rawText) {
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        parsed = null;
-      }
-    }
-    const json =
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : null;
-    return { res: response, rawText, parsed, json };
-  };
+  const response = await fetch(TRIP_DETAILS_API_URL, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...CSRF_HEADERS,
+    },
+    body: JSON.stringify({ id: numericId }),
+  });
 
-  let attempt = await parseResponse(
-    await fetch(TRIP_DETAILS_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${cleanToken}`,
-      },
-      body: JSON.stringify({ id: numericId }),
-    }),
-  );
-
-  // Fallback to GET query param or path param if POST is not matched by backend route.
-  if (
-    (attempt.res.status === 404 || attempt.res.status === 405) &&
-    isRouteMismatch404(attempt.json, attempt.rawText)
-  ) {
-    const queryAttempt = await parseResponse(
-      await fetch(`${TRIP_DETAILS_API_URL}?id=${encodeURIComponent(String(numericId))}`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${cleanToken}`,
-        },
-      }),
-    );
-    if (queryAttempt.res.ok || !isRouteMismatch404(queryAttempt.json, queryAttempt.rawText)) {
-      attempt = queryAttempt;
-    } else {
-      const pathAttempt = await parseResponse(
-        await fetch(`${TRIP_DETAILS_API_URL}/${encodeURIComponent(String(numericId))}`, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${cleanToken}`,
-          },
-        }),
-      );
-      if (pathAttempt.res.ok || !isRouteMismatch404(pathAttempt.json, pathAttempt.rawText)) {
-        attempt = pathAttempt;
-      }
+  const rawText = await response.text();
+  let parsed: unknown = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
     }
   }
+  const json =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
 
-  const { res, rawText, parsed, json } = attempt;
-
-  if (!res.ok || json?.success === false || json?.status === false) {
+  if (!response.ok || json?.success === false || json?.status === false) {
     const message = extractMyTripsError(
       json,
       rawText,
-      res.status === 401 || res.status === 403
+      response.status === 401 || response.status === 403
         ? 'Session expired or unauthorized. Please log in again.'
-        : `Failed to load trip details (${res.status || 'Error'}). Please try again.`,
+        : `Failed to load trip details (${response.status || 'Error'}). Please try again.`,
     );
-    if (
-      res.status === 401 ||
-      res.status === 403 ||
-      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
-    ) {
-      throw new MyTripsAuthError('Session expired or invalid token. Please log in again.');
+    if (response.status === 401 || response.status === 403) {
+      throw new MyTripsAuthError('Session expired. Please log in again.');
     }
     throw new Error(message);
   }

@@ -13,22 +13,15 @@ import {
 } from 'lucide-react';
 import { AuthBackdrop } from '../components/AuthBackdrop';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import {
-  clearAuthError,
-  isJwtExpired,
-  isJwtFormat,
-  loginUser,
-  normalizeToken,
-} from '../store/slices/authSlice';
+import { checkSession, clearAuthError, loginUser } from '../store/slices/authSlice';
 import { showToast } from '../store/slices/uiSlice';
 
 export const LoginPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, token, loading, error: authError } = useAppSelector(
-    (state) => state.auth,
-  );
+  const { isAuthenticated, sessionChecked, expiresAt, loading, error: authError } =
+    useAppSelector((state) => state.auth);
 
   const locationState = location.state as {
     from?: { pathname?: string };
@@ -47,11 +40,16 @@ export const LoginPage: React.FC = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    const cleanToken = normalizeToken(token);
-    if (isAuthenticated && isJwtFormat(cleanToken) && !isJwtExpired(cleanToken)) {
+    if (!sessionChecked) {
+      void dispatch(checkSession());
+    }
+  }, [sessionChecked, dispatch]);
+
+  useEffect(() => {
+    if (isAuthenticated && (expiresAt === null || Date.now() < expiresAt)) {
       navigate(returnTo, { replace: true });
     }
-  }, [isAuthenticated, token, navigate, returnTo]);
+  }, [isAuthenticated, expiresAt, navigate, returnTo]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

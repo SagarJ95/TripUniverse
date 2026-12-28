@@ -1,8 +1,6 @@
-export const USER_DETAILS_API_URL =
-  'https://travel-trip-site.onrender.com/api/ai/user/userDetails';
-
-export const USER_DETAILS_UPDATE_API_URL =
-  'https://travel-trip-site.onrender.com/api/ai/user/UserDetailsUpdate';
+const USER_DETAILS_API_URL = '/api/user/details';
+const USER_DETAILS_UPDATE_API_URL = '/api/user/details/update';
+const CSRF_HEADERS = { 'X-Requested-With': 'TripUniverse' };
 
 export interface ApiUserDetails {
   first_name: string;
@@ -48,21 +46,6 @@ function extractApiError(data: unknown, rawText: string, fallback: string): stri
   return fallback;
 }
 
-function isRouteMismatch(
-  status: number,
-  data: Record<string, unknown> | null,
-  rawText: string,
-): boolean {
-  if (status === 405) return true;
-  if (status !== 404) return false;
-  const errObj =
-    data?.error && typeof data.error === 'object'
-      ? (data.error as Record<string, unknown>)
-      : null;
-  if (errObj?.code === 'ROUTE_NOT_FOUND') return true;
-  return /Cannot\s+(GET|POST|PUT|PATCH)\s+/i.test(rawText) || /Route not found/i.test(rawText);
-}
-
 async function parseJsonResponse(response: Response) {
   const rawText = await response.text();
   let parsed: unknown = null;
@@ -103,49 +86,29 @@ function extractUserRecord(parsed: unknown): ApiUserDetails {
   };
 }
 
-export async function fetchUserDetailsFromServer(
-  cleanToken: string,
-): Promise<{ user: ApiUserDetails; message: string }> {
-  let attempt = await parseJsonResponse(
+export async function fetchUserDetailsFromServer(): Promise<{
+  user: ApiUserDetails;
+  message: string;
+}> {
+  const { res, rawText, parsed, json } = await parseJsonResponse(
     await fetch(USER_DETAILS_API_URL, {
       method: 'GET',
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${cleanToken}`,
       },
     }),
   );
-
-  if (isRouteMismatch(attempt.res.status, attempt.json, attempt.rawText)) {
-    const postAttempt = await parseJsonResponse(
-      await fetch(USER_DETAILS_API_URL, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${cleanToken}`,
-        },
-      }),
-    );
-    if (!isRouteMismatch(postAttempt.res.status, postAttempt.json, postAttempt.rawText)) {
-      attempt = postAttempt;
-    }
-  }
-
-  const { res, rawText, parsed, json } = attempt;
 
   if (!res.ok || json?.success === false || json?.status === false) {
     const message = extractApiError(
       json,
       rawText,
       res.status === 401 || res.status === 403
-        ? 'Session expired or unauthorized. Please log in again.'
+        ? 'Session expired. Please log in again.'
         : `Failed to fetch user details (${res.status || 'Error'}).`,
     );
-    if (
-      res.status === 401 ||
-      res.status === 403 ||
-      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
-    ) {
+    if (res.status === 401 || res.status === 403) {
       throw new UserAuthError('Session expired. Please log in again.');
     }
     throw new Error(message);
@@ -162,56 +125,34 @@ export async function fetchUserDetailsFromServer(
 
 export async function updateUserDetailsOnServer(
   payload: ApiUserDetails,
-  cleanToken: string,
 ): Promise<{ user: ApiUserDetails; message: string }> {
-  const body = JSON.stringify({
-    first_name: payload.first_name.trim(),
-    last_name: payload.last_name.trim(),
-    email: payload.email.trim(),
-    mobile: payload.mobile.trim(),
-  });
-
-  const sendWithMethod = async (method: 'POST' | 'PUT' | 'PATCH') =>
-    parseJsonResponse(
-      await fetch(USER_DETAILS_UPDATE_API_URL, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${cleanToken}`,
-        },
-        body,
+  const { res, rawText, json } = await parseJsonResponse(
+    await fetch(USER_DETAILS_UPDATE_API_URL, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...CSRF_HEADERS,
+      },
+      body: JSON.stringify({
+        first_name: payload.first_name.trim(),
+        last_name: payload.last_name.trim(),
+        email: payload.email.trim(),
+        mobile: payload.mobile.trim(),
       }),
-    );
-
-  let attempt = await sendWithMethod('POST');
-  if (isRouteMismatch(attempt.res.status, attempt.json, attempt.rawText)) {
-    const putAttempt = await sendWithMethod('PUT');
-    if (!isRouteMismatch(putAttempt.res.status, putAttempt.json, putAttempt.rawText)) {
-      attempt = putAttempt;
-    } else {
-      const patchAttempt = await sendWithMethod('PATCH');
-      if (!isRouteMismatch(patchAttempt.res.status, patchAttempt.json, patchAttempt.rawText)) {
-        attempt = patchAttempt;
-      }
-    }
-  }
-
-  const { res, rawText, json } = attempt;
+    }),
+  );
 
   if (!res.ok || json?.success === false || json?.status === false) {
     const message = extractApiError(
       json,
       rawText,
       res.status === 401 || res.status === 403
-        ? 'Session expired or unauthorized. Please log in again.'
+        ? 'Session expired. Please log in again.'
         : `Failed to update user details (${res.status || 'Error'}).`,
     );
-    if (
-      res.status === 401 ||
-      res.status === 403 ||
-      /jwt|token|expir|invalid token|unauthori[sz]ed/i.test(message)
-    ) {
+    if (res.status === 401 || res.status === 403) {
       throw new UserAuthError('Session expired. Please log in again.');
     }
     throw new Error(message);

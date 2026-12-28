@@ -1,8 +1,7 @@
 import { calculateDaysBetween } from '../data/travelCatalog';
-import { isJwtExpired, isJwtFormat, normalizeToken } from '../store/slices/authSlice';
 
-export const SAVE_TRIP_API_URL =
-  'https://travel-trip-site.onrender.com/api/ai/travel/save_trip';
+export const SAVE_TRIP_API_URL = '/api/travel/save_trip';
+const CSRF_HEADERS = { 'X-Requested-With': 'TripUniverse' };
 
 export interface SaveTripPlanInfo {
   from: string;
@@ -164,23 +163,16 @@ export class SaveTripAuthError extends Error {
 
 export async function saveTripToServer(
   raw: Record<string, unknown>,
-  token: string | null,
   planForm?: SaveTripFormFallback,
 ): Promise<{ syncedRemote: boolean; serverId?: string | number }> {
-  const cleanToken = normalizeToken(token);
-  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
-    throw new SaveTripAuthError(
-      'Session expired or invalid token. Please log in again.',
-    );
-  }
-
   const payload = buildSaveTripPayload(raw, planForm);
   const res = await fetch(SAVE_TRIP_API_URL, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Authorization: `Bearer ${cleanToken}`,
+      ...CSRF_HEADERS,
     },
     body: JSON.stringify(payload),
   });
@@ -199,12 +191,8 @@ export async function saveTripToServer(
         ? 'Session expired or unauthorized. Please log in again.'
         : `Save trip failed (${res.status || 'Error'}). Please try again.`,
     );
-    if (
-      res.status === 401 ||
-      res.status === 403 ||
-      /jwt|token|expir|unauthori[sz]ed/i.test(message)
-    ) {
-      throw new SaveTripAuthError('Session expired or invalid token. Please log in again.');
+    if (res.status === 401 || res.status === 403) {
+      throw new SaveTripAuthError('Session expired. Please log in again.');
     }
     throw new Error(message);
   }

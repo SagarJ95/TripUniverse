@@ -1,13 +1,8 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import {
-  getJwtExpiryMs,
-  isJwtExpired,
-  isJwtFormat,
-  logout,
-  normalizeToken,
-} from '../store/slices/authSlice';
+import { checkSession, logoutUser } from '../store/slices/authSlice';
 import { showToast } from '../store/slices/uiSlice';
 
 interface ProtectedRouteProps {
@@ -18,17 +13,20 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const dispatch = useAppDispatch();
-  const { isAuthenticated, token } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, sessionChecked, expiresAt } = useAppSelector((state) => state.auth);
   const location = useLocation();
-  const cleanToken = normalizeToken(token);
-  const hasValidToken = isAuthenticated && isJwtFormat(cleanToken);
-  const expired = hasValidToken && isJwtExpired(cleanToken);
 
   useEffect(() => {
-    if (!hasValidToken) return;
+    if (!sessionChecked) {
+      void dispatch(checkSession());
+    }
+  }, [sessionChecked, dispatch]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
 
     const expireSession = () => {
-      dispatch(logout());
+      void dispatch(logoutUser());
       dispatch(
         showToast({
           message: 'Session expired. Please log in again.',
@@ -37,28 +35,28 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       );
     };
 
-    if (isJwtExpired(cleanToken)) {
+    const isExpiredNow = () => expiresAt !== null && Date.now() >= expiresAt;
+
+    if (isExpiredNow()) {
       expireSession();
       return;
     }
 
-    const expiryMs = getJwtExpiryMs(cleanToken);
     let timerId: number | undefined;
-
     const scheduleCheck = () => {
       if (timerId !== undefined) {
         window.clearTimeout(timerId);
         timerId = undefined;
       }
-      if (expiryMs === null) return;
-      const remaining = expiryMs - Date.now();
+      if (expiresAt === null) return;
+      const remaining = expiresAt - Date.now();
       if (remaining <= 0) {
         expireSession();
         return;
       }
       timerId = window.setTimeout(
         () => {
-          if (isJwtExpired(cleanToken)) {
+          if (isExpiredNow()) {
             expireSession();
           } else {
             scheduleCheck();
@@ -72,10 +70,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'hidden') return;
-      if (isJwtExpired(cleanToken)) {
+      if (isExpiredNow()) {
         expireSession();
       } else {
-        scheduleCheck();
+        void dispatch(checkSession());
       }
     };
 
@@ -87,9 +85,17 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [hasValidToken, cleanToken, dispatch]);
+  }, [isAuthenticated, expiresAt, dispatch]);
 
-  if (!hasValidToken || expired) {
+  if (!sessionChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F7FB]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#6C3FF5]" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated || (expiresAt !== null && Date.now() >= expiresAt)) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

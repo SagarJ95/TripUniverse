@@ -54,7 +54,7 @@ export const SignupPage: React.FC = () => {
     );
 
     if (signupUser.fulfilled.match(resultAction)) {
-      if (resultAction.payload.token) {
+      if (resultAction.payload.hasSession) {
         dispatch(
           showToast({
             message: resultAction.payload.message || `Welcome, ${firstName.trim()}!`,

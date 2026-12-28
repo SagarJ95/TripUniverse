@@ -13,7 +13,7 @@ import {
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchUserDetails,
-  logout,
+  logoutUser,
   updateUserDetails,
 } from '../store/slices/authSlice';
 import { fetchMyTrips } from '../store/slices/tripSlice';
@@ -94,8 +94,8 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleSignOut = () => {
-    dispatch(logout());
+  const handleSignOut = async () => {
+    await dispatch(logoutUser());
     dispatch(showToast({ message: 'Signed out of TripUniverse', tone: 'info' }));
     navigate('/login');
   };

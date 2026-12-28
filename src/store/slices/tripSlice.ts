@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { calculateDaysBetween, type ArtworkKey } from '../../data/travelCatalog';
-import { isJwtExpired, isJwtFormat, logout, normalizeToken } from './authSlice';
+import { CSRF_HEADER, logout } from './authSlice';
 import { showToast } from './uiSlice';
 import {
   SaveTripAuthError,
@@ -16,7 +16,7 @@ import {
 } from '../../services/myTripsApi';
 import { extractPlanData } from '../../utils/planData';
 
-const TRAVEL_PLAN_API_URL = 'https://travel-trip-site.onrender.com/api/ai/travel/plan';
+const TRAVEL_PLAN_API_URL = '/api/travel/plan';
 
 export interface TripRecord {
   id: string;
@@ -197,15 +197,8 @@ function extractErrorMessage(data: unknown, fallback: string): string {
 export const planTripApi = createAsyncThunk<
   { request: PlanTripApiPayload & { days: number }; response: Record<string, unknown> },
   PlanTripApiPayload,
-  { state: { auth: { token: string | null } }; rejectValue: string }
->('trips/planTripApi', async (payload, { getState, dispatch, rejectWithValue }) => {
-  const cleanToken = normalizeToken(getState().auth.token);
-  if (!cleanToken || !isJwtFormat(cleanToken) || isJwtExpired(cleanToken)) {
-    dispatch(logout());
-    dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
-    return rejectWithValue('Session expired. Please log in again.');
-  }
-
+  { rejectValue: string }
+>('trips/planTripApi', async (payload, { dispatch, rejectWithValue }) => {
   const days = calculateDaysBetween(payload.fromDate, payload.toDate);
   const requestBody = {
     from: payload.fromCity,
@@ -220,10 +213,11 @@ export const planTripApi = createAsyncThunk<
   try {
     const res = await fetch(TRAVEL_PLAN_API_URL, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        Authorization: `Bearer ${cleanToken}`,
+        ...CSRF_HEADER,
       },
       body: JSON.stringify(requestBody),
     });
@@ -242,14 +236,10 @@ export const planTripApi = createAsyncThunk<
           ? 'Session expired or unauthorized. Please log in again.'
           : `Trip planning failed (${res.status || 'Error'}). Please try again.`,
       );
-      const isJwtError =
-        res.status === 401 ||
-        res.status === 403 ||
-        /jwt|token|expir|unauthori[sz]ed/i.test(serverMsg);
-      if (isJwtError) {
+      if (res.status === 401 || res.status === 403) {
         dispatch(logout());
         dispatch(showToast({ message: 'Session expired. Please log in again.', tone: 'warning' }));
-        return rejectWithValue('Session expired or invalid token. Please log in again.');
+        return rejectWithValue('Session expired. Please log in again.');
       }
       return rejectWithValue(serverMsg);
     }
@@ -268,16 +258,15 @@ export const planTripApi = createAsyncThunk<
 export const saveTripPlan = createAsyncThunk<
   SavedTripPlan,
   void,
-  { state: { auth: { token: string | null }; trips: TripState }; rejectValue: string }
+  { state: { trips: TripState }; rejectValue: string }
 >('trips/saveTripPlan', async (_, { getState, dispatch, rejectWithValue }) => {
   const { planResponse, planForm } = getState().trips;
-  const token = getState().auth.token;
   if (!planResponse) {
     return rejectWithValue('No trip plan data to save yet.');
   }
 
   try {
-    const remoteResult = await saveTripToServer(planResponse, token, planForm);
+    const remoteResult = await saveTripToServer(planResponse, planForm);
     const parsed = extractPlanData(planResponse);
     const info = parsed?.planInfo;
     const fromCity = info?.from || planForm.fromCity || 'Origin';
@@ -317,11 +306,10 @@ export const saveTripPlan = createAsyncThunk<
 export const fetchMyTrips = createAsyncThunk<
   ApiMyTripRecord[],
   void,
-  { state: { auth: { token: string | null } }; rejectValue: string }
->('trips/fetchMyTrips', async (_, { getState, dispatch, rejectWithValue }) => {
-  const token = getState().auth.token;
+  { rejectValue: string }
+>('trips/fetchMyTrips', async (_, { dispatch, rejectWithValue }) => {
   try {
-    return await fetchMyTripsFromServer(token);
+    return await fetchMyTripsFromServer();
   } catch (err) {
     if (err instanceof MyTripsAuthError) {
       dispatch(logout());
@@ -335,11 +323,10 @@ export const fetchMyTrips = createAsyncThunk<
 export const fetchTripDetails = createAsyncThunk<
   NormalizedTripDetailsResult,
   { id: string | number; fallbackTrip?: ApiMyTripRecord },
-  { state: { auth: { token: string | null } }; rejectValue: string }
->('trips/fetchTripDetails', async ({ id, fallbackTrip }, { getState, dispatch, rejectWithValue }) => {
-  const token = getState().auth.token;
+  { rejectValue: string }
+>('trips/fetchTripDetails', async ({ id, fallbackTrip }, { dispatch, rejectWithValue }) => {
   try {
-    return await fetchTripDetailsById(id, token, fallbackTrip);
+    return await fetchTripDetailsById(id, fallbackTrip);
   } catch (err) {
     if (err instanceof MyTripsAuthError) {
       dispatch(logout());
